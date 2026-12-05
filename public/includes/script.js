@@ -11,9 +11,8 @@ let autoJbValue = storedAutoJb !== null ? storedAutoJb === "true" : true;
 const storedInstantJb = localStorage.getItem("instantJb");
 let instantJbValue = storedInstantJb !== null ? storedInstantJb === "true" : false;
 
-var exploitChain = localStorage.getItem("exploitChain") || "lapse";
-const netctrlBtn = document.getElementById("netctrl-btn");
-const lapseBtn = document.getElementById("lapse-btn");
+const chainStatus = document.getElementById("chain-status");
+let isFirmwareSupported = false;
 
 let isCacheFinished = false;
 
@@ -31,34 +30,31 @@ if (fwVerElement) {
   }
 }
 
-function updateKexBtnUI() {
-  if (exploitChain === "netctrl") {
-    if (netctrlBtn) netctrlBtn.classList.add("bg-blue-600", "border-blue-500", "text-white");
-    if (netctrlBtn) netctrlBtn.classList.remove("bg-gray-800", "border-gray-600");
-    if (lapseBtn) lapseBtn.classList.add("bg-gray-800", "border-gray-600");
-    if (lapseBtn) lapseBtn.classList.remove("bg-blue-600", "border-blue-500", "text-white");
-  } else {
-    if (lapseBtn) lapseBtn.classList.add("bg-blue-600", "border-blue-500", "text-white");
-    if (lapseBtn) lapseBtn.classList.remove("bg-gray-800", "border-gray-600");
-    if (netctrlBtn) netctrlBtn.classList.add("bg-gray-800", "border-gray-600");
-    if (netctrlBtn) netctrlBtn.classList.remove("bg-blue-600", "border-blue-500", "text-white");
+function updateChainUI() {
+  if (!chainStatus) return;
+
+  const ua = navigator.userAgent;
+  const matches = ua.match(/PlayStation\s+(\d+)[/ ](\d+)\.(\d+)/);
+  if (!matches) {
+    isFirmwareSupported = false;
+    chainStatus.textContent = "Unsupported device";
+    chainStatus.className = "flex-1 bg-gray-800 rounded py-2 text-sm font-bold text-red-400 text-center";
+    return;
   }
-}
 
-if (netctrlBtn) {
-  netctrlBtn.addEventListener("click", () => {
-    exploitChain = "netctrl";
-    localStorage.setItem("exploitChain", exploitChain);
-    updateKexBtnUI();
-  });
-}
+  const consoleNum = parseInt(matches[1], 10);
+  const major = parseInt(matches[2], 10);
+  const minor = parseInt(matches[3], 16);
+  const fw = `${major}.${minor.toString(16).padStart(2, "0")}`;
+  isFirmwareSupported = consoleNum === 4 && major >= 9 && (major < 14 || (major === 14 && minor <= 2));
 
-if (lapseBtn) {
-  lapseBtn.addEventListener("click", () => {
-    exploitChain = "lapse";
-    localStorage.setItem("exploitChain", exploitChain);
-    updateKexBtnUI();
-  });
+  if (isFirmwareSupported) {
+    chainStatus.textContent = `PS4 ${fw} · Afterglow`;
+    chainStatus.className = "flex-1 bg-gray-800 rounded py-2 text-sm font-bold text-green-400 text-center";
+  } else {
+    chainStatus.textContent = `PS${consoleNum} ${fw} · Unsupported`;
+    chainStatus.className = "flex-1 bg-gray-800 rounded py-2 text-sm font-bold text-red-400 text-center";
+  }
 }
 
 // Helper to log directly to the HTML console element
@@ -207,8 +203,6 @@ window.onExploitSuccess = async function () {
   
   if (autoJbBtn) autoJbBtn.disabled = false;
   if (instantJbBtn) instantJbBtn.disabled = false;
-  if (netctrlBtn) netctrlBtn.disabled = false;
-  if (lapseBtn) lapseBtn.disabled = false;
   
   updatePayloadButtonsState(); // Enable extra payload buttons post-jailbreak!
   await runAutoPayloads();
@@ -230,8 +224,6 @@ window.onExploitAlreadyDone = async function () {
     autoJbBtn.disabled = false;
   }
   if (instantJbBtn) instantJbBtn.disabled = false;
-  if (netctrlBtn) netctrlBtn.disabled = false;
-  if (lapseBtn) lapseBtn.disabled = false;
   
   jeilbrekBtn.disabled = true;
   updatePayloadButtonsState(); // Enable extra payload buttons directly!
@@ -252,8 +244,6 @@ window.onExploitFail = function (reason) {
 
   if (autoJbBtn) autoJbBtn.disabled = false;
   if (instantJbBtn) instantJbBtn.disabled = false;
-  if (netctrlBtn) netctrlBtn.disabled = false;
-  if (lapseBtn) lapseBtn.disabled = false;
   jeilbrekBtn.disabled = false;
 
   updatePayloadButtonsState();
@@ -261,6 +251,10 @@ window.onExploitFail = function (reason) {
 
 function runJbWithTimeout() {
   if (!isCacheFinished || isExploitRunning) return;
+  if (!isFirmwareSupported) {
+    logConsole("Unsupported console/firmware. This build supports PS4 9.00 - 14.02 only.", "error");
+    return;
+  }
   isExploitRunning = true;
   jeilbrekBtn.disabled = true;
   if (autoJbBtn) autoJbBtn.disabled = true;
@@ -355,8 +349,6 @@ function handleCacheFail(statusMessage) {
 
     // Strictly lock UI elements when caching fails
     jeilbrekBtn.disabled = true;
-    if (netctrlBtn) netctrlBtn.disabled = true;
-    if (lapseBtn) lapseBtn.disabled = true;
     if (autoJbBtn) autoJbBtn.disabled = true;
     if (instantJbBtn) instantJbBtn.disabled = true;
     updatePayloadButtonsState();
@@ -376,20 +368,21 @@ function finishCache(statusMessage, isError = false) {
   logConsole("Caching complete.", "info");
   stopCachingSpinner();
 
-  // Enable UI elements ONLY when caching succeeds and exploit isn't already running/done
-  if (!isJailbreakSuccessful) {
+  // Enable UI elements ONLY when caching succeeds, firmware is supported and exploit isn't already running/done
+  if (!isJailbreakSuccessful && isFirmwareSupported) {
     jeilbrekBtn.disabled = false;
-    if (netctrlBtn) netctrlBtn.disabled = false;
-    if (lapseBtn) lapseBtn.disabled = false;
     if (autoJbBtn) autoJbBtn.disabled = false;
     if (instantJbBtn) instantJbBtn.disabled = false;
-    updatePayloadButtonsState();
-  } 
+  }
+
+  if (!isFirmwareSupported) {
+    logConsole("Jailbreak controls disabled: unsupported console/firmware.", "warn");
+  }
 
   // Start auto jailbreak countdown ONLY after caching is successfully finished
-  if (instantJbValue) {
+  if (isFirmwareSupported && instantJbValue) {
     runJbWithTimeout();
-  } else if (autoJbValue) {
+  } else if (isFirmwareSupported && autoJbValue) {
     jailbreakCountdown();
   }
 }
@@ -556,8 +549,8 @@ document.addEventListener("DOMContentLoaded", function () {
   window.addEventListener("offline", updateNetworkStatus);
   updateNetworkStatus();
 
-  // Choose preferred exploit chain
-  updateKexBtnUI();
+  // Detect console/firmware and show the auto-selected exploit chain
+  updateChainUI();
 
   // Apply autojb localStorage value
   updateBtnState(autoJbBtn, autoJbValue, "Auto Jailbreak: ON", "Auto Jailbreak: OFF");
@@ -565,8 +558,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Ensure buttons remain disabled initially
   jeilbrekBtn.disabled = true;
-  if (netctrlBtn) netctrlBtn.disabled = true;
-  if (lapseBtn) lapseBtn.disabled = true;
   if (autoJbBtn) autoJbBtn.disabled = true;
   if (instantJbBtn) instantJbBtn.disabled = true;
 

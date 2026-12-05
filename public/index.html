@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CSSFontFace exploit</title>
+    <title>PS4 Jailbreak (wobkot)</title>
     <link rel="stylesheet" href="includes/style.css" />
     <style>
       .active {
@@ -23,7 +23,7 @@
     <div class="flex-1 flex flex-col bg-gray-900 border-r border-gray-700 h-full">
       <div class="p-4 border-b border-gray-700 flex justify-between items-start">
         <div>
-          <h1 class="text-xl font-bold text-white mb-1">CSSFontFace UAF</h1>
+          <h1 class="text-xl font-bold text-white mb-1">PS4 Jailbreak</h1>
           <div class="text-xs text-gray-400 mb-1">
             Firmware: <span id="fw-ver" class="text-white font-bold">Detecting...</span>
           </div>
@@ -42,20 +42,12 @@
       <div class="p-4 border-b border-gray-700">
         <div class="text-xs text-gray-400 mb-2 font-bold uppercase tracking-wider">Exploit Chain</div>
         <div class="flex gap-2 mb-4" id="kernel-options">
-          <button
-            id="netctrl-btn"
-            class="flex-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded py-2 text-sm font-bold text-white transition-colors"
-            disabled
+          <div
+            id="chain-status"
+            class="flex-1 bg-gray-800 rounded py-2 text-sm font-bold text-blue-400 text-center"
           >
-            NetCtrl
-          </button>
-          <button
-            id="lapse-btn"
-            class="flex-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded py-2 text-sm font-bold text-white transition-colors"
-            disabled
-          >
-            Lapse
-          </button>
+            Detecting...
+          </div>
         </div>
 
         <button
