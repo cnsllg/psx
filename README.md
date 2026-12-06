@@ -1,41 +1,68 @@
-# WebKit CSSFontFace Exploit for PS4/PS5
+# PS4 Jailbreak (wobkot core)
 
-### Vulnerability Scope
+Web-based jailbreak host for PlayStation 4. The exploit core comes from
+[ufm42/wobkot](https://github.com/ufm42/wobkot), which replaced the old
+CSSFontFace UAF userland with newer JSC bugs and adds support for current
+firmwares. The original custom UI, offline caching and payload manager are
+kept.
 
-|               | CSSFontFace |
-| :------------ | :---------- |
-| PlayStation 4 | 6.00-13.52  |
-| PlayStation 5 | 1.00-13.40  |
+## Supported firmware
 
-### Exploitable In
+| Console | Firmware | Exploit | Kernel payload |
+| :------ | :------- | :------ | :------------- |
+| PS4     | 9.00 - 14.02 | afterglow | built-in |
 
-|               | CSSFontFace |
-| :------------ | :---------- |
-| PlayStation 4 | 6.00-11.02  |
-| PlayStation 5 | 1.00-8.60   |
+* This build is **PS4 only**. PS5 support from upstream wobkot (3.00 - 13.60)
+  is intentionally not included; it additionally requires user-provided
+  `kexp.bin` and `elfldr.elf` blobs.
+* Firmware not in the table is rejected with a clear error message. Older
+  firmwares (6.00 - 8.50) need the original CSSFontFace exploit and are no
+  longer part of this repository.
+* Technical background for the original bug: <https://linearfox.com/blog/cssfontface-uaf-playstation>
+* up-to-date offsets/gadgets live in `public/src/ps4/impl.js` (`impl_map`).
 
-* PS5 is also exploitable if ASLR can be defeated, either through a heap-shaping trick or a separate leak bug, and the expected vtable pointer can be recovered before the native crash path.
+## How to use
 
-## Supported by This Repository
+1. Put your payload at `public/src/payload.bin`.
+2. Start the HTTPS host (port 443):
 
-|               | CSSFontFace | Kernel Exploit |
-| :------------ | :---------- |:-------------- |
-| PlayStation 4 | 6.00-11.02  | 7.00-11.02     |
-| PlayStation 5 | N/A         | N/A            |
+   ```sh
+   python3 host.py
+   ```
 
-* add your payload/hen of choice in public/src named as `payload.bin`
-  
-## Limitations
+3. In the PS4 browser, open `https://<PC_IP>`.
+4. Wait for the offline cache to finish; then use **Jeilbrek** (or enable
+   Auto / Instant mode). The chain is selected automatically from the
+   console firmware.
+5. Extra payloads placed in `public/src/payloads/*.bin` show up in the
+   **Available Payloads** list and can be run after a successful jailbreak.
 
-* Newer WebKit versions on PlayStation 4 [11.5x-latest] and PlayStation 5 [9.00-latest] redesigned CSSFontFace get/set property handling and introduced `m_propertiesOrCSSConnection`. Because of this and other layout changes, the `m_featureSettings` read/write primitive used by this repository is no longer usable on firmware versions above the ranges listed here.
-* On PlayStation 5, vtable checks and WebKit ASLR prevent this repository's chain from working unless a separate ASLR defeat and vtable recovery workaround is found.
+After adding or changing files under `public/`, regenerate the manifest so
+the browser caches the new files:
 
-Technical writeup: https://linearfox.com/blog/cssfontface-uaf-playstation
+```sh
+python3 generate_manifest.py
+```
 
-# Collaborators / Research References
+## Layout
 
-[ufm42](https://github.com/ufm42): Bug Research, Full Chain Exploit Development.  
-[Nathan Fargo](https://github.com/ntfargo) aka @ntfargo: Bug Research, Writeup, Exploit Development.   
-[Dr.Yenyen](https://github.com/DrYenyen): Testing.  
-Hacking the PS4 by CTurt (2015) https://cturt.github.io/ps4.html    
-Old PS5 Webkit contributors. (2022) https://github.com/ChendoChap/PS5-Webkit-Execution
+| Path | Purpose |
+| :--- | :------ |
+| `public/index.html`, `public/includes/` | UI: firmware/chain status, start button, auto/instant mode, pass/fail counters, payload manager, console log. |
+| `public/src/main.js` | Glues the UI to the wobkot flow: `doJb()` and `run_standalone_payload()`. |
+| `public/src/misc.js` | `version`, `BInt`, `Struct`, `NativeFunction`, `logger` helpers. |
+| `public/src/userland.js` | JSC userland exploit: addrof/fakeobj, arbitrary R/W, ROP setup. |
+| `public/src/ps4/impl.js` | Per-firmware offsets/gadgets (`impl_map`), kernel shellcode, `post_jailbreak()`, `load_bin()`. |
+| `public/src/ps4/afterglow.js` | PS4 kernel exploit chain. |
+| `public/src/kernel.js` | Kernel R/W (`KernelView`), process discovery, jailbreak routine. |
+| `public/src/payload.bin` | Payload loaded after kernel patches. |
+| `public/src/manifest.js`, `public/sw.js`, `public/cache.manifest` | Offline cache (AppCache on console, Service Worker on modern browsers). |
+| `host.py`, `localhost.pem` | Local HTTPS server for the console browser. |
+| `.github/workflows/deploy.yml` | Deploys `public/` to GitHub Pages. |
+
+## Credits / references
+
+* [ufm42/wobkot](https://github.com/ufm42/wobkot) - current exploit core.
+* [ntfargo/CSSFontFace-Exploit](https://github.com/ntfargo/CSSFontFace-Exploit) - original project this repo was forked from.
+* [psfree-lapse](https://github.com/Al-Azif/psfree-lapse), [PS5-Webkit-Execution](https://github.com/ChendoChap/PS5-Webkit-Execution), [afterglow-web](https://github.com/well0nez/afterglow-web).
+* Research credits: Nathan Fargo, ufm42, Dr.Yenyen, AlAzif, synacktiv, ChendoChap and the WebKit/PS4 scene.
