@@ -1,10 +1,12 @@
 CACHE MANIFEST
-# Generated at 2026-12-06 08:02:20
+# Generated at 2026-12-09 11:38:30
 
 CACHE:
 includes/script.js
 includes/style.css
 index.html
+src/hen/nexhen.bin
+src/hen/ps4hen.bin
 src/kernel.js
 src/main.js
 src/manifest.js

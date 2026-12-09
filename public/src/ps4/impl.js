@@ -151,11 +151,21 @@ async function post_jailbreak() {
   kview(sysent_661_addr).setBInt(8, sy_call, true);
   kview(sysent_661_addr).setUint32(0x2c, sy_thrcnt, true);
 
-  await load_bin();
+  if (typeof window.shouldAutoLoadHen === 'function' && !window.shouldAutoLoadHen()) {
+    logger.info('Auto HEN load is OFF - skipping payload injection.');
+    return;
+  }
+
+  const henPath = typeof window.getSelectedHenPath === 'function'
+    ? window.getSelectedHenPath()
+    : 'src/payload.bin';
+
+  logger.info(`Auto loading HEN payload: ${henPath}`);
+  await load_bin(undefined, henPath);
 }
 
-async function load_bin(data = undefined) {
-  const bin_u8 = data === undefined ? await load_file('src/payload.bin') : data;
+async function load_bin(data = undefined, path = 'src/payload.bin') {
+  const bin_u8 = data === undefined ? await load_file(path) : data;
 
   const size = bin_u8.length.alignUp(PAGE_SIZE);
   const prot = PROT_READ | PROT_WRITE | PROT_EXEC;

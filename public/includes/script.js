@@ -16,6 +16,56 @@ let isFirmwareSupported = false;
 
 let isCacheFinished = false;
 
+// --- HEN selection -------------------------------------------------------
+// GoldHEN is the existing public/src/payload.bin, so no duplicate binary is stored.
+const HEN_CHOICES = [
+  { id: "goldhen", label: "GoldHEN", path: "src/payload.bin" },
+  { id: "ps4hen", label: "PS4HEN", path: "src/hen/ps4hen.bin" },
+  { id: "nexhen", label: "nexHEN", path: "src/hen/nexhen.bin" },
+];
+const HEN_DEFAULT = "goldhen";
+
+function isHenChoice(id) {
+  return HEN_CHOICES.some((choice) => choice.id === id);
+}
+
+function readHenState() {
+  const storedId = localStorage.getItem("selectedHen");
+  const storedAuto = localStorage.getItem("autoHen");
+  return {
+    selectedHen: isHenChoice(storedId) ? storedId : HEN_DEFAULT,
+    autoHen: storedAuto === null ? true : storedAuto === "true",
+  };
+}
+
+const henState = readHenState();
+
+function getSelectedHen() {
+  return HEN_CHOICES.find((choice) => choice.id === henState.selectedHen);
+}
+
+// Consumed by src/ps4/impl.js after the kernel exploit succeeds.
+function getSelectedHenPath() {
+  const selected = getSelectedHen();
+  if (!isHenAvailable(selected)) {
+    logConsole(`HEN ${selected.label} is not cached - falling back to GoldHEN.`, "warn");
+    return HEN_CHOICES[0].path;
+  }
+  return selected.path;
+}
+
+function shouldAutoLoadHen() {
+  return henState.autoHen;
+}
+
+window.getSelectedHenPath = getSelectedHenPath;
+window.shouldAutoLoadHen = shouldAutoLoadHen;
+
+function isHenAvailable(choice) {
+  if (!Array.isArray(manifestFiles) || manifestFiles.length === 0) return true;
+  return manifestFiles.includes(choice.path);
+}
+
 if (fwVerElement) {
   const ua = navigator.userAgent;
   const matches = ua.match(/PlayStation\s+(\d+)[/ ](\d+)\.(\d+)/);
@@ -97,6 +147,60 @@ const EXPLOIT_TIMEOUT_MS = 30000; // Default 30 seconds
 
 let isJailbreakSuccessful = false;
 
+// HEN section -------------------------------------------------------------
+function updateHenLoadButton() {
+  const btn = document.getElementById("load-hen-btn");
+  if (!btn) return;
+  btn.disabled = !isJailbreakSuccessful || !isHenAvailable(getSelectedHen());
+}
+
+function renderHenSection() {
+  const options = document.getElementById("hen-options");
+  if (!options) return;
+
+  options.innerHTML = "";
+  HEN_CHOICES.forEach((choice) => {
+    const available = isHenAvailable(choice);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `hen-radio${choice.id === henState.selectedHen ? " active" : ""}`;
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", choice.id === henState.selectedHen ? "true" : "false");
+    btn.disabled = !available;
+    btn.title = available ? choice.path : `${choice.path} missing from cache manifest`;
+    btn.dataset.hen = choice.id;
+    btn.textContent = choice.label;
+    btn.addEventListener("click", () => {
+      if (henState.selectedHen === choice.id) return;
+      henState.selectedHen = choice.id;
+      localStorage.setItem("selectedHen", choice.id);
+      logConsole(`HEN selected: ${choice.label} (${choice.path})`, "info");
+      renderHenSection();
+    });
+    options.appendChild(btn);
+  });
+
+  const autoBtn = document.getElementById("auto-hen-btn");
+  if (autoBtn) {
+    autoBtn.classList.toggle("active", henState.autoHen);
+    autoBtn.textContent = `Auto Load HEN: ${henState.autoHen ? "ON" : "OFF"}`;
+  }
+
+  const selected = getSelectedHen();
+  const status = document.getElementById("hen-status");
+  if (status) {
+    if (!isHenAvailable(selected)) {
+      status.textContent = `${selected.path} not found - run generate_manifest.py after adding it.`;
+      status.className = "text-xs text-red-500 break-all";
+    } else {
+      status.textContent = `Selected: ${selected.label} - ${selected.path}${henState.autoHen ? " (auto load ON)" : " (manual only)"}`;
+      status.className = "text-xs text-gray-500 break-all";
+    }
+  }
+
+  updateHenLoadButton();
+}
+
 // Dynamic Payloads List Renderer
 function renderPayloadsList(assets) {
   const payloadsListElem = document.getElementById("payloads-list");
@@ -174,6 +278,7 @@ function updatePayloadButtonsState() {
   payloadBtns.forEach((btn) => {
     btn.disabled = !isJailbreakSuccessful;
   });
+  updateHenLoadButton();
 }
 
 async function runAutoPayloads() {
@@ -316,6 +421,30 @@ if (instantJbBtn) {
   });
 }
 
+const autoHenBtn = document.getElementById("auto-hen-btn");
+if (autoHenBtn) {
+  autoHenBtn.addEventListener("click", () => {
+    henState.autoHen = !henState.autoHen;
+    localStorage.setItem("autoHen", henState.autoHen);
+    logConsole(`Auto Load HEN: ${henState.autoHen ? "ON" : "OFF"}`, "info");
+    renderHenSection();
+  });
+}
+
+const loadHenBtn = document.getElementById("load-hen-btn");
+if (loadHenBtn) {
+  loadHenBtn.addEventListener("click", () => {
+    if (!isJailbreakSuccessful) return;
+    const path = getSelectedHenPath();
+    logConsole(`Loading HEN payload: ${path}...`, "info");
+    if (typeof run_standalone_payload === "function") {
+      run_standalone_payload(path).catch((e) => logConsole(`HEN load failed: ${e.message}`, "error"));
+    } else {
+      logConsole("run_standalone_payload function not available.", "error");
+    }
+  });
+}
+
 function stopInterval() {
   if (timerId !== null) {
     clearInterval(timerId);
@@ -395,6 +524,7 @@ let manifestFiles = [];
 async function handleCache() {
   logConsole("Initializing offline cache system...", "info");
   manifestFiles = await getAssetsFromManifest();
+  renderHenSection();
   renderPayloadsList(manifestFiles);
 
   // AppCache (PS4 WebKit)
@@ -554,6 +684,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Detect console/firmware and show the auto-selected exploit chain
   updateChainUI();
+
+  // Restore HEN selection and toggle state before the cache finishes
+  renderHenSection();
 
   // Apply autojb localStorage value
   updateBtnState(autoJbBtn, autoJbValue, "Auto Jailbreak: ON", "Auto Jailbreak: OFF");

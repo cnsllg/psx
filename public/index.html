@@ -81,6 +81,44 @@
         </div>
       </div>
 
+      <div id="hen-section" class="p-4 border-b border-gray-700">
+        <div class="text-xs text-gray-400 mb-2 font-bold uppercase tracking-wider">Homebrew Enabler (HEN)</div>
+        <div
+          id="hen-options"
+          class="flex gap-2 mb-3"
+          role="radiogroup"
+          aria-label="Homebrew Enabler"
+        >
+          <!-- Filled by includes/script.js from HEN_CHOICES -->
+        </div>
+        <div class="flex gap-2 mb-2">
+          <button
+            id="auto-hen-btn"
+            class="flex-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-600 rounded py-2 text-xs font-semibold text-white transition-colors"
+            disabled
+          >
+            Auto Load HEN: OFF
+          </button>
+          <button
+            id="load-hen-btn"
+            class="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-green-900 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold py-2 rounded transition-colors"
+            disabled
+          >
+            Load HEN
+          </button>
+        </div>
+        <div id="hen-status" class="text-xs text-gray-500 break-all">Detecting HEN files...</div>
+        <div class="text-xs text-gray-500 mt-1">
+          <a
+            href="https://github.com/ItsJokerZz/nexHEN"
+            target="_blank"
+            rel="noopener"
+            class="text-blue-400 hover:underline"
+            >nexHEN on GitHub</a
+          >
+        </div>
+      </div>
+
       <div id="payloads-section" class="flex-1 flex flex-col overflow-hidden">
         <div class="p-4 pb-2 border-b border-gray-700">
           <h2 class="text-sm font-bold text-blue-400 uppercase tracking-wider">Available Payloads</h2>

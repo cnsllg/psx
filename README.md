@@ -37,6 +37,31 @@ kept.
 5. Extra payloads placed in `public/src/payloads/*.bin` show up in the
    **Available Payloads** list and can be run after a successful jailbreak.
 
+### HEN selection
+
+The **Homebrew Enabler** section above the payload list picks exactly one HEN:
+
+| Option | Payload file |
+| :----- | :----------- |
+| GoldHEN (default) | `public/src/payload.bin` (already included) |
+| PS4HEN | `public/src/hen/ps4hen.bin` |
+| nexHEN | `public/src/hen/nexhen.bin` |
+
+**Auto Load HEN** is ON by default: at the end of a successful jailbreak
+(after the kernel patches) the selected HEN is injected automatically. This
+replaces the old hardcoded GoldHEN injection, so only one HEN ever runs. Turn
+it OFF to skip HEN injection and use the **Load HEN** button manually after
+the jailbreak succeeds. The choice and toggle are stored in `localStorage`
+(`selectedHen`, `autoHen`).
+
+Bundled third-party payloads (downloaded from their official releases):
+
+* PS4HEN `pre-release-main-189` `hen.bin` — <https://github.com/Scene-Collective/ps4-hen/releases/tag/pre-release-main-189> — sha256 `2de1daf69b84906ce0ef18a1d5a37c96b5ee37bd9d8d28027512e4789948a134`
+* nexHEN v1.00 `nexHEN-PS4.bin` — <https://github.com/ItsJokerZz/nexHEN/releases/tag/v1.00> — sha256 `fa80a464ce0a99daf831926438088e914da09039d72177e688a89ad6b68c6e9c`
+
+If a HEN file is missing, its option is disabled and auto load falls back to
+GoldHEN with a warning in the console log.
+
 After adding or changing files under `public/`, regenerate the manifest so
 the browser caches the new files:
 
