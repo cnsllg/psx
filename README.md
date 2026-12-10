@@ -56,8 +56,15 @@ the jailbreak succeeds. The choice and toggle are stored in `localStorage`
 
 Bundled third-party payloads (downloaded from their official releases):
 
-* PS4HEN `pre-release-main-189` `hen.bin` — <https://github.com/Scene-Collective/ps4-hen/releases/tag/pre-release-main-189> — sha256 `2de1daf69b84906ce0ef18a1d5a37c96b5ee37bd9d8d28027512e4789948a134`
-* nexHEN v1.00 `nexHEN-PS4.bin` — <https://github.com/ItsJokerZz/nexHEN/releases/tag/v1.00> — sha256 `fa80a464ce0a99daf831926438088e914da09039d72177e688a89ad6b68c6e9c`
+* PS4HEN `pre-release-main-189` `hen.bin` — <https://github.com/Scene-Collective/ps4-hen/releases/tag/pre-release-main-189> — sha256 `2de1daf69b84906ce0ef18a1d5a37c96b5ee37bd9d8d28027512e4789948a134` (latest release as of 2026-12-10)
+* nexHEN v1.05 `nexHEN-PS4.bin` — <https://github.com/ItsJokerZz/nexHEN/releases/tag/v1.05> — sha256 `d871344be1fee78cf1318d1bf3b056080d3e19114a0626a44f4e63d57c8efd4f`
+* vaf-install 1.3 `vaf-install.bin` — <https://github.com/TheVorkMan/vaf-install/releases/tag/1.3> — sha256 `48bd9f490928205b0a860cf3b46cde8615045ae3774681abe4beaf92c29ee640`
+* fancontrol — `public/src/payloads/fancontrol.bin` — sha256 `c17d9ff18dbad6a951b0da00b0b6c1235faa4ca2aa78a34287082247297789c8` (no tagged upstream release; left as-is)
+
+GoldHEN (`public/src/payload.bin`) is left unchanged. The newest tagged GitHub
+release is v2.4b18 (2024-10-28), which predates Firmware 11.50+ and would be a
+downgrade for this host's 9.00 - 14.02 range. Later betas (v2.4b18.11 - .14)
+are distributed outside GitHub releases, so they are not substituted here.
 
 If a HEN file is missing, its option is disabled and auto load falls back to
 GoldHEN with a warning in the console log.

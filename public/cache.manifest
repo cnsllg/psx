@@ -1,5 +1,5 @@
 CACHE MANIFEST
-# Generated at 2026-12-09 11:38:30
+# Generated at 2026-12-10 14:42:29
 
 CACHE:
 includes/script.js
@@ -13,6 +13,7 @@ src/manifest.js
 src/misc.js
 src/payload.bin
 src/payloads/fancontrol.bin
+src/payloads/vaf-install.bin
 src/ps4/afterglow.js
 src/ps4/impl.js
 src/userland.js

@@ -182,6 +182,7 @@ function renderHenSection() {
 
   const autoBtn = document.getElementById("auto-hen-btn");
   if (autoBtn) {
+    autoBtn.disabled = false;
     autoBtn.classList.toggle("active", henState.autoHen);
     autoBtn.textContent = `Auto Load HEN: ${henState.autoHen ? "ON" : "OFF"}`;
   }
