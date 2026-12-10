@@ -77,6 +77,12 @@ fn.mprotect = new NativeFunction(0x4a, 'number');
 fn.madvise = new NativeFunction(0x4b, 'number');
 fn.fcntl = new NativeFunction(0x5c, 'number');
 fn.socket = new NativeFunction(0x61, 'number');
+try {
+  fn.connect = new NativeFunction(0x62, 'number');
+} catch (e) {
+  // Keep the rest of kernel.js usable if the syscall trampoline is not found.
+  logger.debug(`connect syscall unavailable: ${e.message}`);
+}
 fn.socketpair = new NativeFunction(0x87, 'number');
 fn.setsockopt = new NativeFunction(0x69, 'number');
 fn.getsockopt = new NativeFunction(0x76, 'number');

@@ -61,6 +61,15 @@ function shouldAutoLoadHen() {
 window.getSelectedHenPath = getSelectedHenPath;
 window.shouldAutoLoadHen = shouldAutoLoadHen;
 
+// Consumed by run_standalone_payload() in main.js. HEN is always injected
+// directly; heavy payloads must never fall back to WebKit self-loading.
+window.isHenPayloadPath = function (path) {
+  return HEN_CHOICES.some((choice) => choice.path === path);
+};
+window.isBinloaderOnly = function (path) {
+  return path === "src/payloads/vaf-install.bin";
+};
+
 function isHenAvailable(choice) {
   if (!Array.isArray(manifestFiles) || manifestFiles.length === 0) return true;
   return manifestFiles.includes(choice.path);
@@ -117,6 +126,7 @@ function logConsole(msg, type = "info") {
   consoleElem.append(`${prefix}${msg}\n`);
   consoleElem.scrollTop = consoleElem.scrollHeight;
 }
+
 let passCount = parseInt(localStorage.getItem("exploit_pass") || "0", 10);
 let failCount = parseInt(localStorage.getItem("exploit_fail") || "0", 10);
 const passCountElem = document.getElementById("pass-count");
@@ -246,7 +256,9 @@ function renderPayloadsList(assets) {
       const targetPath = this.getAttribute("data-path");
       logConsole(`Executing standalone payload: ${targetPath}...`, "info");
       if (typeof run_standalone_payload === "function") {
-        run_standalone_payload(targetPath);
+        run_standalone_payload(targetPath).catch((e) =>
+          logConsole(`Payload error: ${e.message}`, "error"),
+        );
       } else {
         logConsole("run_standalone_payload function not available.", "error");
       }
@@ -290,7 +302,11 @@ async function runAutoPayloads() {
     logConsole(`Found ${payloadPaths.length} auto-payload(s). Executing...`, "info");
     for (const path of payloadPaths) {
       if (typeof run_standalone_payload === "function") {
-        await run_standalone_payload(path);
+        try {
+          await run_standalone_payload(path);
+        } catch (e) {
+          logConsole(`Auto-payload ${path} failed: ${e.message}`, "error");
+        }
         // Small delay between payloads to prevent race conditions or crashes
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
@@ -336,7 +352,6 @@ window.onExploitAlreadyDone = async function () {
   
   jeilbrekBtn.disabled = true;
   updatePayloadButtonsState(); // Enable extra payload buttons directly!
-  collapseConsole();
   await runAutoPayloads();
 };
 

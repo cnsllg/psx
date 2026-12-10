@@ -96,6 +96,125 @@ async function load_file(src) {
   return new Uint8Array(buf);
 }
 
+// kernel.js defines PAGE_SIZE, PROT_*/MAP_* and the fn.* syscall wrappers that
+// load_bin() and the binloader sender need. It must be present on the
+// already-jailbroken path too.
+let kernelScriptLoaded = false;
+async function ensure_kernel_script() {
+  if (kernelScriptLoaded) return;
+  await load_script('src/kernel.js');
+  kernelScriptLoaded = true;
+}
+
+const BINLOADER_PORT = 9090;
+const BINLOADER_ATTEMPTS = 3;
+
+function binloader_available() {
+  return kernelScriptLoaded &&
+    typeof fn !== 'undefined' && typeof fn.connect !== 'undefined' &&
+    typeof mem !== 'undefined' && typeof arw !== 'undefined';
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function binloader_error_detail() {
+  try {
+    const errno = arw.view(fn._error.invoke()).getInt32(0, true);
+    let name = '';
+    try {
+      name = String.from(fn._strerror.invoke(errno));
+    } catch (_) {
+      // strerror is best-effort; errno alone is still useful.
+    }
+    return ` errno=${errno}${name ? ` ${name}` : ''}`;
+  } catch (_) {
+    return '';
+  }
+}
+
+// Raw TCP delivery to GoldHEN/nexHEN binloader on 127.0.0.1:9090.
+// No XHR, no mixed-content, no WebKit network stack.
+function send_to_binloader_once(data) {
+  const sockaddr = mem.alloc(16);
+  let fd = -1;
+
+  try {
+    const view = arw.view(sockaddr);
+    for (let i = 0; i < 16; i++) view.setUint8(i, 0, true);
+    view.setUint8(0, 16, true);                   // sin_len = sizeof(sockaddr_in)
+    view.setUint8(1, 2, true);                    // sin_family = AF_INET
+    view.setUint16(2, BINLOADER_PORT, false);     // network byte order: 23 82
+    view.setUint8(4, 127, true);                  // 127.0.0.1
+    view.setUint8(5, 0, true);
+    view.setUint8(6, 0, true);
+    view.setUint8(7, 1, true);
+
+    const check = arw.view(sockaddr);
+    const bytes = [];
+    for (let i = 0; i < 8; i++) bytes.push(check.getUint8(i, true).toString(16).padStart(2, '0'));
+    logger.debug(`[binloader] sockaddr=${bytes.join(' ')}`);
+
+    logger.debug(`[binloader] syscall connect id=98 addr=${fn.connect.addr}`);
+    fd = fn.socket.invoke(2, 1, 0);               // AF_INET, SOCK_STREAM
+    if (fd === -1) {
+      throw new Error(`Unable to create socket !!${binloader_error_detail()}`);
+    }
+    logger.debug(`[binloader] fd=${fd}`);
+
+    const rc = fn.connect.invoke(fd, sockaddr, 16);
+    if (rc !== 0) {
+      throw new Error(
+        `connect to 127.0.0.1:${BINLOADER_PORT} failed (${rc})${binloader_error_detail()}`,
+      );
+    }
+    logger.debug('[binloader] connect ok');
+
+    const base = data.buffer.data();
+    let offset = 0;
+    while (offset < data.length) {
+      const written = fn.write.invoke(fd, base.add(offset), data.length - offset);
+      if (written.eq(-1)) {
+        throw new Error('write to binloader failed (ENOMEM)');
+      }
+      const count = written.i;
+      if (count <= 0) {
+        throw new Error('binloader closed the connection early');
+      }
+      offset += count;
+    }
+
+    logger.info(`[binloader] wrote ${offset}/${data.length} bytes to 127.0.0.1:${BINLOADER_PORT}`);
+    return offset;
+  } finally {
+    if (fd !== -1) {
+      try {
+        fn.close.invoke(fd);
+      } catch (_) {
+        // Never mask the original error with a cleanup failure.
+      }
+    }
+    mem.free(sockaddr);
+  }
+}
+
+async function send_to_binloader(data) {
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= BINLOADER_ATTEMPTS; attempt++) {
+    try {
+      return send_to_binloader_once(data);
+    } catch (e) {
+      lastError = e;
+      logger.debug(`[binloader] attempt ${attempt}/${BINLOADER_ATTEMPTS} failed: ${e.message}`);
+      if (attempt < BINLOADER_ATTEMPTS) await sleep(700);
+    }
+  }
+
+  throw lastError;
+}
+
 // wobkot supports PS4 9.00 - 14.02 (afterglow) only in this build.
 function check_firmware() {
   if (version.console !== 4) {
@@ -120,6 +239,8 @@ async function doJb() {
     await load_script('src/userland.js');
     await userland_main();
 
+    await ensure_kernel_script();
+
     // Detect an already jailbroken console before running the kernel exploit.
     fn.setuid = new NativeFunction(0x17, 'number');
     if (fn.setuid.invoke(0) === 0) {
@@ -130,7 +251,6 @@ async function doJb() {
       return;
     }
 
-    await load_script('src/kernel.js');
     await kernel_main();
 
     logger.info('===END===');
@@ -148,8 +268,34 @@ async function doJb() {
 
 async function run_standalone_payload(payloadPath) {
   try {
-    logger.info(`Loading standalone payload from ${payloadPath}...`);
-    await load_bin(await load_file(payloadPath));
+    logger.info(`Loading payload from ${payloadPath}...`);
+    const bytes = await load_file(payloadPath);
+
+    const isHen = typeof window.isHenPayloadPath === 'function' &&
+      window.isHenPayloadPath(payloadPath);
+
+    // HEN must be injected directly: the binloader does not exist until it runs.
+    if (!isHen && binloader_available()) {
+      try {
+        await send_to_binloader(bytes);
+        logger.info(`Delivered ${payloadPath} via binloader (127.0.0.1:${BINLOADER_PORT}) !!`);
+        return;
+      } catch (e) {
+        logger.error(`[binloader] delivery failed for ${payloadPath}: ${e.message}`);
+
+        const binloaderOnly = typeof window.isBinloaderOnly === 'function' &&
+          window.isBinloaderOnly(payloadPath);
+        if (binloaderOnly) {
+          throw new Error(
+            `Binloader unavailable for ${payloadPath}. Put vaf-install.zip in /data/vaf-install/ or USB/vaf-install/ and retry.`,
+          );
+        }
+
+        logger.info('Falling back to direct WebKit injection...');
+      }
+    }
+
+    await load_bin(bytes);
     logger.info(`Successfully injected payload ${payloadPath} !!`);
   } catch (e) {
     logger.error(`Standalone payload error: ${e.message}`);
