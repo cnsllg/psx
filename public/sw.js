@@ -1,6 +1,6 @@
 importScripts("src/manifest.js");
 
-const CACHE_NAME = "ps4-exploit-v9";
+const CACHE_NAME = "ps4-exploit-v10";
 
 async function cacheAssets(client) {
   const cache = await caches.open(CACHE_NAME);

@@ -86,14 +86,10 @@ Bundled third-party payloads (downloaded from their official releases):
 * vaf-install 1.3 `vaf-install.bin` — <https://github.com/TheVorkMan/vaf-install/releases/tag/1.3> — sha256 `48bd9f490928205b0a860cf3b46cde8615045ae3774681abe4beaf92c29ee640`
 * fancontrol — `public/src/payloads/fancontrol.bin` — sha256 `c17d9ff18dbad6a951b0da00b0b6c1235faa4ca2aa78a34287082247297789c8` (no tagged upstream release; left as-is)
 
-GoldHEN (`public/src/payload.bin`) is v2.4b18.10 — sha256
-`c6329401d1810e16c84e6474ac30977dbdc951987c10cdb559370de7d59db0b0`, byte-for-byte
-identical to the copy in
-[WebKitty](https://github.com/ArabPixel/WebKitty/blob/main/includes/payloads/HEN/goldhen_v2.4b18.10.bin).
-It is left unchanged: the newest tagged GitHub release is v2.4b18 (2024-10-28),
-which predates Firmware 11.50+ and would be a downgrade for this host's
-9.00 - 14.02 range. Later betas (v2.4b18.11 - .14) are distributed outside
-GitHub releases, so they are not substituted here.
+GoldHEN (`public/src/payload.bin`) is v2.4b18.14 — sha256
+`c5480587d99efc2e3cc132352d9b7cf052dd3068280f1686e7fbb37d57e9ba8b`, taken from
+`GoldHEN_v2.4b18.14.7z` (`goldhen.bin` inside the archive). Per its bundled
+CHANGELOG, v2.4b18.14 adds support for Firmware 14.02.
 
 If a HEN file is missing, its option is disabled and auto load falls back to
 GoldHEN with a warning in the console log.
