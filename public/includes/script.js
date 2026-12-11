@@ -626,6 +626,29 @@ async function handleCache() {
       },
       false,
     );
+
+    // Repeat visits: the cache may already be complete and the update
+    // events (checking/noupdate) can fire before the listeners above were
+    // attached, which would leave the controls disabled forever. Check
+    // the cache status directly so an existing cache is detected.
+    try {
+      if (appCache.status === appCache.UPDATEREADY) {
+        try {
+          appCache.swapCache();
+        } catch (err) {}
+        finishCache("[Cache] Offline cache already installed.");
+      } else if (appCache.status === appCache.IDLE) {
+        finishCache("[Cache] Offline cache already complete.");
+      }
+    } catch (err) {}
+
+    // Safety timeout: never leave jailbreak controls disabled forever if
+    // no AppCache event fires (stalled update on old WebKit builds).
+    setTimeout(function () {
+      if (!isCacheFinished) {
+        finishCache("[Cache] Cache check timed out. Execution unlocked.");
+      }
+    }, 15000);
   } else if ("serviceWorker" in navigator && (location.protocol.startsWith("http") || location.protocol === "https:")) {
     // Service Worker (PC / Modern Browser)
     logConsole("[Cache] Service Worker interface detected (PC mode).", "info");
